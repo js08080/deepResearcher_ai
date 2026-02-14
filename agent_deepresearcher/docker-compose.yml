@@ -1,0 +1,55 @@
+"""
+Docker compose configuration for local development and testing.
+Brings up minimal stack: FastAPI service with Chroma vector DB.
+"""
+
+version: "3.8"
+
+services:
+  # FastAPI Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+      - LOG_LEVEL=DEBUG
+      - SERVICE_HOST=0.0.0.0
+      - SERVICE_PORT=8000
+      - DATA_DIR=/app/data
+      - CHROMA_DB_DIR=/app/data/chroma_db
+    volumes:
+      - ./src:/app/src
+      - ./api:/app/api
+      - ./data:/app/data
+    env_file:
+      - .env
+    depends_on:
+      - chroma
+    command: python -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Vector Database (if needed for production)
+  # Commented out for MVP - using embedded Chroma
+  # chroma:
+  #   image: ghcr.io/chroma-core/chroma:latest
+  #   ports:
+  #     - "8001:8000"
+  #   volumes:
+  #     - chroma_data:/chroma/data
+  #   environment:
+  #     - IS_PERSISTENT=true
+
+volumes:
+  chroma_data:
+
+networks:
+  default:
+    name: deepresearcher_network
